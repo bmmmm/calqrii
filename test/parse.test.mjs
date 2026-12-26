@@ -407,6 +407,17 @@ deq(parseText('Nur Text ohne ein Datum.\nNoch eine Zeile.', { today: TODAY }), [
   deq([items.length, items[0].ev.location, items[0].ev.description], [1, 'Marktplatz 5', 'Mit Musik.'], '"Ort: Marktplatz 5" is the location, not a phantom event');
 }
 
+// --- the text path cuts long fields like the .ics path: by code points, and it says so
+{
+  const one = (title, body = []) => parseText(['05.10.2026 ' + title, ...body].join('\n'), { today: TODAY })[0];
+  deq(one('t'.repeat(1001)).warnings, ['imp_warn_fields'], 'a cut title is reported');
+  deq(one('T', ['Ort: ' + 'o'.repeat(1001)]).warnings, ['imp_warn_fields'], 'a cut location is reported');
+  deq(one('T', Array(5).fill('d'.repeat(1999))).warnings, ['imp_warn_fields'], 'a cut description is reported');
+  const wide = one('T', ['Ort: ' + '\u{1F389}'.repeat(600)]);
+  deq([[...wide.ev.location].length, wide.warnings], [600, []], 'characters outside the BMP count once, as the model counts them');
+  deq(one('t'.repeat(1000)).warnings, [], 'a title at the limit is left alone');
+}
+
 // --- parseInput: ids, errors, past
 {
   const { kind, items } = parseInput('01.09.2026 Vergangen\n15.10.2026 Kommt noch\n16.10.2026', { tz: TZ, today: TODAY });

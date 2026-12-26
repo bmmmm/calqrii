@@ -563,17 +563,19 @@ export function parseText(text, { today }) {
       body.push(lines[j]);
     }
     if (!titleBefore && k === 0 && title === '' && i > 0) title = lines[i - 1];
-    const ev = normalizeEvent({
-      title: title.slice(0, LIMITS.title),
+    const warnings = new Set(p.warnings);
+    const ev = normalizeEvent(bounded({
+      title,
       allDay: p.allDay,
       date: p.date,
       endDate: p.endDate,
       startTime: p.startTime,
       endTime: p.endTime,
-      location: location.slice(0, LIMITS.location),
-      description: body.join('\n').slice(0, LIMITS.description),
-    });
-    items.push({ ev, warnings: [...p.warnings] });
+      location,
+      description: body.join('\n'),
+      url: '',
+    }, warnings));
+    items.push({ ev, warnings: [...warnings] });
   });
   return items;
 }
