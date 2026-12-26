@@ -22,6 +22,7 @@ and the two scripts.
 
 - `index.html` · `style.css` · `app.js` (UI, ES module: editor screen and
   the read-only view for opened links) — the page.
+- `ui.js` — DOM helpers both pages share (`todayIso`, `whenText`, `svgNode`, `showText`).
 - `calendar.js` — month grid (`monthGrid`, `renderMonth`), DOM via `createElement` only.
 - `model.js` — event model, normalization, validation, `expandDraft`; pure
   helpers behind the duration select and the repeat presets.
@@ -74,7 +75,7 @@ and the two scripts.
   are named in the log line.
 
 Module graph: `app.js → calendar.js, ics.js, fragment.js, qr.js, i18n.js,
-geocode.js`; `import.js → parse.js, fragment.js, i18n.js, model.js, qr.js`;
+geocode.js, ui.js`; `import.js → parse.js, fragment.js, i18n.js, model.js, qr.js, ui.js`;
 `parse.js → model.js, ics.js, tzmap.js`; `ics.js`, `fragment.js`, `geocode.js → model.js`. All imports
 static and relative (`./x.js`).
 

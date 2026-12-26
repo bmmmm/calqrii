@@ -12,6 +12,7 @@ import { decodeFragment, linkFor, MAX_E_LENGTH } from './fragment.js';
 import { qrSvg, utf8Length, sizeTier, QUIET_ZONE } from './qr.js';
 import { STR } from './i18n.js';
 import { searchNominatim } from './geocode.js';
+import { todayIso, whenText, svgNode, showText } from './ui.js';
 import {
   expandDraft, normalizeEvent, isValidDate, isValidTime, weekdayOf, compareDates, addDays, addMinutes, durationOption,
   dayDurationOption, presetRule, recurrencePreset, parseGeo, osmMapUrl, osmSearchUrl, DEFAULT_DURATION, DEFAULT_DAY_DURATION,
@@ -28,11 +29,6 @@ const MARK_SPAN_MAX_DAYS = 366;
 const GEO_MIN_GAP_MS = 1000; // Nominatim's usage policy: at most one request per second
 
 const $ = (id) => document.getElementById(id);
-
-function todayIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 const today = todayIso();
 const state = {
@@ -58,7 +54,6 @@ const state = {
 let lang = 'en';
 const t = () => STR[lang];
 let els = null;
-let bannerTimer = 0;
 const qrMemo = new Map(); // QR text → qrSvg() result, or { error, bytes }
 const linkMemo = new Map(); // linkKey(events) → link; filled by prepareLinks() before a render (linkFor is async: it compresses)
 let renderSeq = 0; // render() awaits the links; an older render that resumes after a newer one started gives up
@@ -87,29 +82,37 @@ function applyLang(code) {
   if (els) render();
 }
 
-// --- banner (role=status): replaces confirm()/alert(), which block automation
+// --- message boxes (role=status): they replace confirm()/alert(), which block automation
 
-function showBanner(text, actions = [], { timeoutMs = 0, error = false } = {}) {
-  clearTimeout(bannerTimer);
+const noteTimers = new Map(); // box → its auto-hide timer
+
+function showNote(box, text, actions = [], { timeoutMs = 0, error = false } = {}) {
+  clearTimeout(noteTimers.get(box));
   const nodes = [document.createTextNode(text)];
   for (const a of actions) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = a.label;
-    b.addEventListener('click', () => { hideBanner(); a.onClick(); });
+    b.addEventListener('click', () => { hideNote(box); a.onClick(); });
     nodes.push(b);
   }
-  els.banner.replaceChildren(...nodes);
-  els.banner.classList.toggle('error', error);
-  els.banner.hidden = false;
-  if (timeoutMs) bannerTimer = setTimeout(hideBanner, timeoutMs);
+  box.replaceChildren(...nodes);
+  box.classList.toggle('error', error);
+  box.hidden = false;
+  if (timeoutMs) noteTimers.set(box, setTimeout(() => hideNote(box), timeoutMs));
 }
 
-function hideBanner() {
-  clearTimeout(bannerTimer);
-  els.banner.hidden = true;
-  els.banner.replaceChildren();
+function hideNote(box) {
+  clearTimeout(noteTimers.get(box));
+  box.hidden = true;
+  box.replaceChildren();
 }
+
+const showBanner = (...args) => showNote(els.banner, ...args);
+const hideBanner = () => hideNote(els.banner);
+/** The search's messages, under its button: the banner sits at the page top, out of view next to the Location field. */
+const showGeoNote = (...args) => showNote(els.geoStatus, ...args);
+const hideGeoNote = () => hideNote(els.geoStatus);
 
 // --- editor
 
@@ -198,30 +201,6 @@ function syncOsmSearch() {
 }
 
 // --- address search: the page's only network action, opt-in per page load
-
-let geoNoteTimer = 0;
-/** The search's messages, under its button: the banner sits at the page top, out of view next to the Location field. */
-function showGeoNote(text, actions = [], { timeoutMs = 0, error = false } = {}) {
-  clearTimeout(geoNoteTimer);
-  const nodes = [document.createTextNode(text)];
-  for (const a of actions) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = a.label;
-    b.addEventListener('click', () => { hideGeoNote(); a.onClick(); });
-    nodes.push(b);
-  }
-  els.geoStatus.replaceChildren(...nodes);
-  els.geoStatus.classList.toggle('error', error);
-  els.geoStatus.hidden = false;
-  if (timeoutMs) geoNoteTimer = setTimeout(hideGeoNote, timeoutMs);
-}
-
-function hideGeoNote() {
-  clearTimeout(geoNoteTimer);
-  els.geoStatus.hidden = true;
-  els.geoStatus.replaceChildren();
-}
 
 function onGeoSearch() {
   const query = els.location.value.trim();
@@ -740,14 +719,6 @@ function renderEditorState() {
   els.repSummary.hidden = summary === '';
 }
 
-function svgNode(text) {
-  // Parsed as XML and inserted as a node, never assigned as an HTML string:
-  // qr.js emits geometry only, but that invariant lives in another module.
-  const root = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
-  if (root.nodeName !== 'svg' || root.querySelector('parsererror')) return null;
-  return document.importNode(root, true);
-}
-
 function qrFor(text) {
   let res = qrMemo.get(text);
   if (!res) {
@@ -809,16 +780,6 @@ function renderQrPanel(panel, { text, ics, title, stem, kind = 'ics', tooBig, ev
   panel.replaceChildren(node);
 }
 
-function whenText(ev) {
-  const df = new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-  const fmt = (d) => df.format(new Date(d + 'T00:00:00Z'));
-  if (ev.allDay) {
-    return (ev.endDate === ev.date ? fmt(ev.date) : `${fmt(ev.date)} – ${fmt(ev.endDate)}`) + ` · ${t().when_allday}`;
-  }
-  if (ev.endDate === ev.date) return `${fmt(ev.date)}, ${ev.startTime}${ev.endTime ? '–' + ev.endTime : ''}`;
-  return `${fmt(ev.date)}, ${ev.startTime} – ${fmt(ev.endDate)}, ${ev.endTime}`;
-}
-
 function recText(ev) {
   return t().rec_summary(ev.recurrence, t().weekday_codes);
 }
@@ -860,7 +821,7 @@ function renderList() {
     const li = node.querySelector('li');
     li.dataset.id = String(ev.id);
     node.querySelector('.ev-title').textContent = ev.title;
-    node.querySelector('.ev-when').textContent = whenText(ev);
+    node.querySelector('.ev-when').textContent = whenText(ev, lang, t().when_allday);
     const rec = node.querySelector('.ev-rec');
     rec.textContent = recText(ev);
     rec.hidden = rec.textContent === '';
@@ -931,11 +892,6 @@ function dateBadge(date) {
   };
 }
 
-function showText(el, s) {
-  el.textContent = s;
-  el.hidden = s === '';
-}
-
 function renderView() {
   const items = [];
   for (const ev of state.events) {
@@ -946,7 +902,7 @@ function renderView() {
     node.querySelector('.db-day').textContent = badge.day;
     node.querySelector('.db-month').textContent = badge.month;
     node.querySelector('.view-title').textContent = ev.title;
-    node.querySelector('.view-when').textContent = whenText(ev);
+    node.querySelector('.view-when').textContent = whenText(ev, lang, t().when_allday);
     showText(node.querySelector('.view-rec'), recText(ev));
     fillWhere(node.querySelector('.view-where'), ev);
     showText(node.querySelector('.view-desc'), ev.description);
@@ -1165,7 +1121,7 @@ function onQrAction(panel, act, button) {
 function fillPrintSheet(data) {
   const s = els.printSheet;
   s.querySelector('.ps-title').textContent = data.ev ? data.ev.title : t().combined_title;
-  s.querySelector('.ps-when').textContent = data.ev ? whenText(data.ev) : '';
+  s.querySelector('.ps-when').textContent = data.ev ? whenText(data.ev, lang, t().when_allday) : '';
   s.querySelector('.ps-where').textContent = data.ev ? data.ev.location : '';
   const res = qrFor(data.text);
   const svg = res.error ? null : svgNode(res.svg);

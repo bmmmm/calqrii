@@ -7,16 +7,12 @@ import { linkFor, MAX_E_LENGTH } from './fragment.js';
 import { STR } from './i18n.js';
 import { osmMapUrl, LIMITS } from './model.js';
 import { qrSvg } from './qr.js';
+import { todayIso, whenText, svgNode, showText } from './ui.js';
 
 const PARSE_DELAY_MS = 150;
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
 
 const $ = (id) => document.getElementById(id);
-
-function todayIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 const state = {
   tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
@@ -106,16 +102,6 @@ function setStatus(text, error = false) {
   els.status.classList.toggle('error', error);
 }
 
-function whenText(ev) {
-  const df = new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-  const fmt = (d) => df.format(new Date(d + 'T00:00:00Z'));
-  if (ev.allDay) {
-    return (ev.endDate === ev.date ? fmt(ev.date) : `${fmt(ev.date)} – ${fmt(ev.endDate)}`) + ` · ${t().when_allday}`;
-  }
-  if (ev.endDate === ev.date) return `${fmt(ev.date)}, ${ev.startTime}${ev.endTime ? '–' + ev.endTime : ''}`;
-  return `${fmt(ev.date)}, ${ev.startTime} – ${fmt(ev.endDate)}, ${ev.endTime}`;
-}
-
 function errorText(key) {
   const s = t()[key];
   if (typeof s === 'function') {
@@ -123,11 +109,6 @@ function errorText(key) {
     return s(LIMITS[field]);
   }
   return typeof s === 'string' ? s : key;
-}
-
-function showText(el, s) {
-  el.textContent = s;
-  el.hidden = s === '';
 }
 
 function selectableItems() {
@@ -149,7 +130,7 @@ function renderList() {
     card.classList.toggle('invalid', it.errors.length > 0);
     card.classList.toggle('checked', check.checked);
     node.querySelector('.imp-title').textContent = ev.title || t().imp_untitled;
-    showText(node.querySelector('.imp-when'), it.errors.length ? '' : whenText(ev) + (it.past ? ` · ${t().imp_past}` : ''));
+    showText(node.querySelector('.imp-when'), it.errors.length ? '' : whenText(ev, lang, t().when_allday) + (it.past ? ` · ${t().imp_past}` : ''));
     showText(node.querySelector('.imp-rec'), it.errors.length ? '' : t().rec_summary(ev.recurrence, t().weekday_codes));
     showText(node.querySelector('.imp-where'), ev.location || (osmMapUrl(ev.geo) ? ev.geo : ''));
     showText(node.querySelector('.imp-desc'), ev.description.length > 160 ? ev.description.slice(0, 157) + '…' : ev.description);
@@ -242,13 +223,6 @@ function codeNode({ text, label, external }) {
     qrEl.replaceChildren(svg);
   } else qrEl.hidden = true;
   return node;
-}
-
-function svgNode(text) {
-  // Parsed as XML and inserted as a node, never assigned as an HTML string (as in app.js).
-  const root = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
-  if (root.nodeName !== 'svg' || root.querySelector('parsererror')) return null;
-  return document.importNode(root, true);
 }
 
 /** The directory this page lives in: the main page is its index. */

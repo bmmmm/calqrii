@@ -14,13 +14,13 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const SHIPPED = ['index.html', 'import.html', 'style.css', 'app.js', 'import.js', 'parse.js', 'calendar.js', 'ics.js', 'model.js', 'fragment.js', 'geocode.js', 'qr.js', 'i18n.js', 'tzmap.js', 'qrcodegen.js'];
+const SHIPPED = ['index.html', 'import.html', 'style.css', 'app.js', 'import.js', 'parse.js', 'calendar.js', 'ics.js', 'model.js', 'fragment.js', 'geocode.js', 'qr.js', 'i18n.js', 'tzmap.js', 'ui.js', 'qrcodegen.js'];
 // Every page and its module entry; §2–§5 run per page, the module graphs together must be exactly SHIPPED.
 const PAGES = { 'index.html': 'app.js', 'import.html': 'import.js' };
 // Each page's exact module set (entry, imports, classic scripts). A new import is a one-line change here.
 const PAGE_GRAPH = {
-  'index.html': ['app.js', 'calendar.js', 'ics.js', 'fragment.js', 'qr.js', 'i18n.js', 'geocode.js', 'model.js', 'qrcodegen.js'],
-  'import.html': ['import.js', 'parse.js', 'fragment.js', 'i18n.js', 'model.js', 'ics.js', 'tzmap.js', 'qr.js', 'qrcodegen.js'],
+  'index.html': ['app.js', 'calendar.js', 'ics.js', 'fragment.js', 'qr.js', 'i18n.js', 'geocode.js', 'model.js', 'ui.js', 'qrcodegen.js'],
+  'import.html': ['import.js', 'parse.js', 'fragment.js', 'i18n.js', 'model.js', 'ics.js', 'tzmap.js', 'qr.js', 'ui.js', 'qrcodegen.js'],
 };
 const EXTRA_SHIPPED = ['favicon.ico', '404.html', 'robots.txt', 'sitemap.xml', 'LICENSE', 'NOTICE'];
 // The one module allowed to use the network, and the one origin it may name.
