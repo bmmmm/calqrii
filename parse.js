@@ -174,6 +174,13 @@ export function parseRrule(value, start, tz = 'UTC') {
   } else if (freq === 'weekly') {
     byDay = presetRule('weekly', start).byDay;
   }
+  // We serialize without WKST, so the week starts on Monday (RFC 5545 §3.3.10).
+  // In a series that skips weeks, a different boundary moves occurrences only
+  // if it splits the selected days. byDay is already in Monday-first order.
+  const weekStart = WEEKDAYS.indexOf((parts.WKST ?? 'MO').toUpperCase());
+  if (weekStart < 0) return null;
+  if (freq === 'weekly' && interval > 1 &&
+      WEEKDAYS.indexOf(byDay[0]) < weekStart && weekStart <= WEEKDAYS.indexOf(byDay.at(-1))) return null;
   let count = null;
   let until = null;
   if (parts.COUNT !== undefined && parts.UNTIL !== undefined) return null; // RFC 5545 forbids both: which end was meant?

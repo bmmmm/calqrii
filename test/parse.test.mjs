@@ -234,6 +234,20 @@ eq(parseRrule('FREQ=DAILY;INTERVAL=99', '2026-10-05').interval, 99, 'INTERVAL at
 eq(parseRrule('FREQ=WEEKLY;INTERVAL=100;BYDAY=1MO', '2026-10-05'), null, 'a range overrun next to an unsupported part is plainly unsupported');
 eq(parseRrule('FREQ=WEEKLY;BYDAY=TU', '2026-10-05'), null, 'BYDAY without the start weekday is refused');
 eq(parseRrule('FREQ=WEEKLY;BYDAY=1MO', '2026-10-05'), null, 'ordinal BYDAY is refused even in a weekly rule');
+{
+  const weekly = (parts) => parseRrule('FREQ=WEEKLY;' + parts, '2026-10-06');
+  const imported = parseIcs([
+    'BEGIN:VEVENT', 'DTSTART:20261006T090000', 'SUMMARY:Club',
+    'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,SU;WKST=SU;COUNT=4', 'END:VEVENT',
+  ].join('\r\n'), { tz: TZ })[0];
+  deq([imported.ev.date, imported.ev.recurrence.freq, imported.warnings], ['2026-10-06', 'none', ['imp_warn_rule']],
+    'a Sunday week start moves the first Sunday from Oct 11 to Oct 18: keep the first date and warn');
+  eq(weekly('INTERVAL=3;BYDAY=FR,TU;WKST=WE'), null, 'a midweek boundary between selected days matters too');
+  eq(weekly('INTERVAL=2;BYDAY=TU,FR;WKST=XX'), null, 'invalid week start');
+  deq(weekly('INTERVAL=2;BYDAY=TU,FR;WKST=SU'), weekly('INTERVAL=2;BYDAY=TU,FR'), 'both days before the boundary');
+  deq(weekly('INTERVAL=2;BYDAY=TU,FR;WKST=TU'), weekly('INTERVAL=2;BYDAY=TU,FR'), 'both days on or after the boundary');
+  deq(weekly('BYDAY=SU,TU;WKST=SU'), weekly('BYDAY=SU,TU'), 'every week includes the same dates regardless of WKST');
+}
 eq(parseRrule('FREQ=MONTHLY;BYMONTHDAY=15', '2026-10-05'), null, 'BYMONTHDAY unsupported');
 eq(parseRrule('FREQ=HOURLY', '2026-10-05'), null, 'HOURLY unsupported');
 eq(parseDuration('P1DT2H'), 1560, 'P1DT2H');

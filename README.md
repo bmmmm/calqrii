@@ -53,9 +53,11 @@ ones are preselected, past ones hidden behind a toggle — and **Open in
 calqrii** lands in the read-only view of the main page with QR codes, `.ics`
 downloads, "Edit these events" and the share link; **Copy link** copies the
 same link. Imported series are written as floating local time, like every
-series here: a rule the editor cannot express (ordinal weekdays,
-`BYMONTHDAY`, a start that moves to another day in your zone, …) is dropped
-with a note rather than approximated; a series given in another zone or in
+series here. If the editor cannot represent a rule (ordinal weekdays,
+`BYMONTHDAY`, a start that moves to another day in your zone, …), it keeps
+only the first event and shows a note. This includes every-other-week
+schedules where changing the week start (`WKST`) would move an occurrence.
+A series given in another zone or in
 UTC keeps its rule but gets a note (after a daylight-saving change its times
 can be an hour off) — unless that zone keeps your zone's offsets in the years the series runs
 (up to next year, at most eleven); skipped, added or moved dates (`EXDATE`, `RDATE`,

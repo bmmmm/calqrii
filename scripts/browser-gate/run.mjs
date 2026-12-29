@@ -98,6 +98,9 @@ try {
   const fragment = await encodeFragment({ events: EVENTS, tz: TZ });
   const probeSrc = await readFile(new URL('probe.js', here), 'utf8');
   const t = await openTarget(cdpPort);
+  // The shared fixture uses Berlin time. A host in another zone would show
+  // the foreign-zone banner before the address-search assertions even run.
+  await t.send('Emulation.setTimezoneOverride', { timezoneId: TZ });
   const requests = [];
   const logEntries = [];
   const exceptions = [];
